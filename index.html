@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+  />
+  <meta name="theme-color" content="#0a0c12" />
+  <title>Sugeng Ambal Warsa ke-56 — Bpk. Andik Santoso</title>
+
+  <!-- A-Frame 1.5.0 & MindAR 1.2.5 -->
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+
+  <style>
+    :root {
+      --gold: #d4af37;
+      --gold-bright: #f5dc82;
+      --gold-deep: #9c7a1d;
+      --glass: rgba(12, 16, 26, 0.76);
+      --glass-strong: rgba(10, 13, 21, 0.90);
+      --glass-border: rgba(212, 175, 55, 0.38);
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+      --amber-bg: rgba(180, 83, 9, 0.34);
+      --amber-border: rgba(251, 191, 36, 0.55);
+      --red-bg: rgba(153, 27, 27, 0.34);
+      --red-border: rgba(248, 113, 113, 0.55);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* CRITICAL: Biarkan html & body transparan agar live feed kamera belakang MindAR terlihat */
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: transparent !important;
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    }
+
+    #ar-scene {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    #ar-scene canvas {
+      background: transparent !important;
+    }
+
+    /* === OVERLAY AWAL (TAP UNTUK MULAI) === */
+    #start-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(20px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+      background:
+        radial-gradient(circle at 50% 22%, rgba(212, 175, 55, 0.22), transparent 56%),
+        linear-gradient(165deg, #0d111d 0%, #06080e 100%);
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+
+    #start-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 390px;
+      padding: 32px 24px 26px;
+      text-align: center;
+      border-radius: 22px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62);
+    }
+
+    .badge {
+      display: inline-block;
+      margin-bottom: 14px;
+      padding: 5px 14px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold-bright);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      background: rgba(212, 175, 55, 0.12);
+    }
+
+    .card h1 {
+      margin: 0 0 6px;
+      font-size: 24px;
+      line-height: 1.24;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .card .honoree {
+      margin: 0 0 16px;
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--gold-bright);
+    }
+
+    .card p.desc {
+      margin: 0 0 24px;
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--text-muted);
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 15px 20px;
+      border: none;
+      border-radius: 13px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #111318;
+      background: linear-gradient(135deg, #f5dc82 0%, #c99d28 100%);
+      box-shadow: 0 8px 24px rgba(212, 175, 55, 0.36);
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.2s ease;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      margin-top: 12px;
+      padding: 13px 18px;
+      border-radius: 13px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+
+    .btn-secondary:active {
+      transform: scale(0.98);
+    }
+
+    .hint-note {
+      margin-top: 16px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: #94a3b8;
+    }
+
+    #error-msg {
+      display: none;
+      margin-top: 14px;
+      padding: 11px 13px;
+      font-size: 12.5px;
+      line-height: 1.48;
+      color: #fecaca;
+      background: var(--red-bg);
+      border: 1px solid var(--red-border);
+      border-radius: 11px;
+      text-align: left;
+    }
+
+    /* === OVERLAY LOADING === */
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 950;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 24px;
+      text-align: center;
+      background: rgba(8, 10, 16, 0.90);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    #loading-overlay.active {
+      display: flex;
+    }
+
+    .spinner {
+      width: 44px;
+      height: 44px;
+      border: 3px solid rgba(212, 175, 55, 0.22);
+      border-top-color: var(--gold-bright);
+      border-radius: 50%;
+      animation: spin 0.85s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* === HUD KAMERA AR === */
+    #hud {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    #hud.active {
+      display: flex;
+    }
+
+    .hud-top {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: max(16px, env(safe-area-inset-top)) 16px 0;
+    }
+
+    #status-pill {
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 999px;
+      color: var(--text-main);
+      background: var(--glass);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: all 0.25s ease;
+      text-align: center;
+    }
+
+    #status-pill.is-found {
+      color: var(--gold-bright);
+      border-color: var(--gold);
+      background: rgba(16, 20, 30, 0.86);
+    }
+
+    #video-warning {
+      display: none;
+      max-width: 340px;
+      padding: 7px 12px;
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: #fef3c7;
+      background: var(--amber-bg);
+      border: 1px solid var(--amber-border);
+      border-radius: 10px;
+      text-align: center;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    #video-warning.active {
+      display: block;
+    }
+
+    /* Reticle panduan scan di tengah layar */
+    #scan-guide {
+      position: relative;
+      align-self: center;
+      width: min(74vw, 290px);
+      aspect-ratio: 4 / 3;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    #scan-guide.hidden {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+
+    .corner {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      border-color: var(--gold-bright);
+      border-style: solid;
+      border-width: 0;
+      filter: drop-shadow(0 0 6px rgba(212, 175, 55, 0.55));
+    }
+    .corner.tl { top: 0; left: 0; border-top-width: 3px; border-left-width: 3px; border-top-left-radius: 10px; }
+    .corner.tr { top: 0; right: 0; border-top-width: 3px; border-right-width: 3px; border-top-right-radius: 10px; }
+    .corner.bl { bottom: 0; left: 0; border-bottom-width: 3px; border-left-width: 3px; border-bottom-left-radius: 10px; }
+    .corner.br { bottom: 0; right: 0; border-bottom-width: 3px; border-right-width: 3px; border-bottom-right-radius: 10px; }
+
+    .scan-caption {
+      position: absolute;
+      left: 50%;
+      bottom: -30px;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: rgba(248, 250, 252, 0.9);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+    }
+
+    .hud-bottom {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 12px max(18px, env(safe-area-inset-bottom));
+      pointer-events: auto;
+    }
+
+    .hud-btn {
+      padding: 10px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-main);
+      background: var(--glass);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      cursor: pointer;
+    }
+
+    .hud-btn:active {
+      transform: scale(0.96);
+    }
+
+    .hud-btn.accent {
+      color: var(--gold-bright);
+      border-color: var(--glass-border);
+    }
+
+    .hud-btn.pulse-warn {
+      color: #fde68a;
+      border-color: var(--amber-border);
+      background: rgba(120, 53, 15, 0.72);
+      animation: pulseWarn 1.5s infinite;
+    }
+
+    @keyframes pulseWarn {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.45); }
+      50% { box-shadow: 0 0 0 6px rgba(251, 191, 36, 0); }
+    }
+
+    /* === PANEL KALIBRASI (?debug=1 SAJA) === */
+    #btn-debug {
+      display: none;
+    }
+
+    #debug-panel {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: max(72px, calc(env(safe-area-inset-bottom) + 64px));
+      z-index: 980;
+      display: none;
+      max-width: 420px;
+      margin: 0 auto;
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: var(--glass-strong);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+      color: var(--text-main);
+      font-size: 12px;
+      pointer-events: auto;
+    }
+
+    #debug-panel.active {
+      display: block;
+    }
+
+    .dbg-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .dbg-head strong {
+      font-size: 13px;
+      color: var(--gold-bright);
+    }
+
+    .dbg-presets {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .dbg-preset {
+      padding: 7px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .dbg-preset.active {
+      color: #111318;
+      background: var(--gold-bright);
+      border-color: var(--gold-bright);
+    }
+
+    .dbg-row {
+      display: grid;
+      grid-template-columns: 98px 1fr 44px;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 7px;
+    }
+
+    .dbg-row input[type="range"] {
+      width: 100%;
+      accent-color: #d4af37;
+    }
+
+    .dbg-val {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: var(--gold-bright);
+      font-weight: 600;
+    }
+
+    .dbg-meta {
+      margin: 8px 0;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      color: #cbd5e1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10.5px;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+
+    .dbg-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .dbg-actions button {
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--glass-border);
+      background: rgba(212, 175, 55, 0.16);
+      color: var(--gold-bright);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* === MODAL CADANGAN VIDEO FULL-SCREEN (PLAN B) === */
+    #video-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      display: none;
+      flex-direction: column;
+      background: #000;
+      padding: max(14px, env(safe-area-inset-top)) 14px max(20px, env(safe-area-inset-bottom));
+    }
+
+    #video-modal.active {
+      display: flex;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 10px;
+    }
+
+    .modal-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--gold-bright);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #btn-close-modal {
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .modal-video-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      min-height: 0;
+    }
+
+    #fallback-video {
+      width: 100%;
+      max-height: 100%;
+      border-radius: 10px;
+      background: #000;
+    }
+
+    #fallback-error {
+      display: none;
+      max-width: 360px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      line-height: 1.5;
+      text-align: center;
+      color: #fef3c7;
+      background: var(--amber-bg);
+      border: 1px solid var(--amber-border);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. OVERLAY AWAL -->
+  <div id="start-overlay">
+    <div class="card">
+      <div class="badge">Divisi Marcomm</div>
+      <h1>Sugeng Ambal Warsa ke-56</h1>
+      <div class="honoree">Bpk. Andik Santoso</div>
+      <p class="desc">
+        Izinkan akses kamera lalu arahkan ke alas panggung miniatur untuk memutar kejutan video tepat di belakang figur.
+      </p>
+      <button id="btn-start" class="btn-primary" type="button">
+        ▶ Tap untuk Mulai &amp; Suara
+      </button>
+      <button id="btn-fallback-start" class="btn-secondary" type="button">
+        ⛶ Tonton Video Full-Screen
+      </button>
+      <div class="hint-note">
+        Pastikan volume HP menyala &amp; pencahayaan ruangan cukup terang.
+      </div>
+      <div id="error-msg" role="alert"></div>
+    </div>
+  </div>
+
+  <!-- 2. OVERLAY LOADING -->
+  <div id="loading-overlay">
+    <div class="spinner"></div>
+    <div id="loading-text" style="font-size:14px; color:#cbd5e1;">
+      Menyiapkan kamera belakang &amp; panggung AR...
+    </div>
+  </div>
+
+  <!-- 3. HUD SAAT KAMERA ASLI AKTIF -->
+  <div id="hud">
+    <div class="hud-top">
+      <div id="status-pill">Arahkan kamera ke alas miniatur...</div>
+      <div id="video-warning">
+        File <b>video-ucapan.mp4</b> belum terbaca atau codec belum H.264. Pastikan file ada di folder yang sama dengan index.html.
+      </div>
+    </div>
+
+    <div id="scan-guide">
+      <span class="corner tl"></span>
+      <span class="corner tr"></span>
+      <span class="corner bl"></span>
+      <span class="corner br"></span>
+      <div class="scan-caption">Paskan seluruh bingkai alas di sini</div>
+    </div>
+
+    <div class="hud-bottom">
+      <button id="btn-mute" class="hud-btn" type="button">🔊 Suara On</button>
+      <button id="btn-replay" class="hud-btn" type="button">↻ Ulang</button>
+      <button id="btn-debug" class="hud-btn accent" type="button">⚙ Kalibrasi</button>
+      <button id="btn-fallback-hud" class="hud-btn accent" type="button">⛶ Versi Full-Screen</button>
+    </div>
+  </div>
+
+  <!-- 4. PANEL KALIBRASI (HANYA MUNCUL JIKA URL MEMAKAI ?debug=1) -->
+  <div id="debug-panel">
+    <div class="dbg-head">
+      <strong>⚙ Kalibrasi Posisi Layar AR</strong>
+      <button id="btn-close-debug" type="button" style="background:none;border:none;color:#cbd5e1;font-size:16px;cursor:pointer;">✕</button>
+    </div>
+    <div class="dbg-presets">
+      <button type="button" class="dbg-preset active" data-preset="flat">Alas Datar (Meja)</button>
+      <button type="button" class="dbg-preset" data-preset="upright">Kartu Berdiri</button>
+    </div>
+    <div class="dbg-row">
+      <label for="dbg-x">X (Kiri/Kanan)</label>
+      <input id="dbg-x" type="range" min="-1" max="1" step="0.02" value="0" />
+      <span id="val-x" class="dbg-val">0.00</span>
+    </div>
+    <div class="dbg-row">
+      <label for="dbg-y">Y (Belakang)</label>
+      <input id="dbg-y" type="range" min="-1" max="1.5" step="0.02" value="0.36" />
+      <span id="val-y" class="dbg-val">0.36</span>
+    </div>
+    <div class="dbg-row">
+      <label for="dbg-z">Z (Tinggi)</label>
+      <input id="dbg-z" type="range" min="-0.5" max="1.5" step="0.02" value="0.50" />
+      <span id="val-z" class="dbg-val">0.50</span>
+    </div>
+    <div class="dbg-row">
+      <label for="dbg-w">Lebar (16:9)</label>
+      <input id="dbg-w" type="range" min="0.6" max="2.6" step="0.04" value="1.60" />
+      <span id="val-w" class="dbg-val">1.60</span>
+    </div>
+    <div class="dbg-row">
+      <label for="dbg-rx">Rotasi X (°)</label>
+      <input id="dbg-rx" type="range" min="-45" max="135" step="1" value="90" />
+      <span id="val-rx" class="dbg-val">90°</span>
+    </div>
+    <div id="dbg-readout" class="dbg-meta"></div>
+    <div class="dbg-actions">
+      <button id="btn-copy-cfg" type="button">📋 Salin Kode Posisi</button>
+      <button id="btn-reset-cfg" type="button">Reset Default</button>
+    </div>
+  </div>
+
+  <!-- 5. MODAL CADANGAN FULL-SCREEN (PLAN B) -->
+  <div id="video-modal">
+    <div class="modal-header">
+      <div class="modal-title">Sugeng Ambal Warsa ke-56 — Bpk. Andik Santoso</div>
+      <button id="btn-close-modal" type="button">✕ Tutup</button>
+    </div>
+    <div class="modal-video-wrap">
+      <video
+        id="fallback-video"
+        src="./video-ucapan.mp4"
+        controls
+        playsinline
+        webkit-playsinline
+        preload="metadata"
+      ></video>
+      <div id="fallback-error">
+        File <b>video-ucapan.mp4</b> belum ditemukan atau belum memakai codec H.264. Taruh file MP4 (16:9, H.264) di folder yang sama dengan <code>index.html</code> lalu muat ulang halaman.
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. SCENE WEBAR ASLI (MINDAR + A-FRAME TRANSPARAN) -->
+  <a-scene
+    id="ar-scene"
+    mindar-image="imageTargetSrc: ./targets.mind; autoStart: false; uiLoading: no; uiScanning: no; uiError: no; filterMinCF: 0.0001; filterBeta: 0.001; missTolerance: 5; warmupTolerance: 3; maxTrack: 1;"
+    color-space="sRGB"
+    renderer="alpha: true; antialias: true; colorManagement: true;"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false"
+  >
+    <a-assets>
+      <video
+        id="ar-video"
+        src="./video-ucapan.mp4"
+        preload="auto"
+        loop
+        muted
+        playsinline
+        webkit-playsinline
+        crossorigin="anonymous"
+      ></video>
+    </a-assets>
+
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+    <a-entity id="ar-target" mindar-image-target="targetIndex: 0">
+      <!-- Pelat belakang hitam matte (rapi jika dilihat dari belakang miniatur) -->
+      <a-plane
+        id="video-back"
+        width="1.68"
+        height="0.98"
+        position="0 0.382 0.50"
+        rotation="90 0 0"
+        material="color: #10131d; shader: flat; side: double;"
+      ></a-plane>
+
+      <!-- Bingkai emas videotron tipis (di belakang video agar tidak z-fighting) -->
+      <a-plane
+        id="video-frame"
+        width="1.66"
+        height="0.96"
+        position="0 0.376 0.50"
+        rotation="90 0 0"
+        material="color: #d4af37; shader: flat; side: double;"
+      ></a-plane>
+
+      <!-- Layar video 16:9 berdiri tegak menghadap kamera (default: alas datar target-alas-cetak.png) -->
+      <a-video
+        id="video-plane"
+        src="#ar-video"
+        width="1.60"
+        height="0.90"
+        position="0 0.36 0.50"
+        rotation="90 0 0"
+      ></a-video>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    const sceneEl = document.getElementById("ar-scene");
+    const targetEl = document.getElementById("ar-target");
+    const arVideo = document.getElementById("ar-video");
+    const fallbackVideo = document.getElementById("fallback-video");
+    const videoPlane = document.getElementById("video-plane");
+    const videoFrame = document.getElementById("video-frame");
+    const videoBack = document.getElementById("video-back");
+
+    const startOverlay = document.getElementById("start-overlay");
+    const loadingOverlay = document.getElementById("loading-overlay");
+    const loadingText = document.getElementById("loading-text");
+    const hud = document.getElementById("hud");
+    const statusPill = document.getElementById("status-pill");
+    const scanGuide = document.getElementById("scan-guide");
+    const videoWarning = document.getElementById("video-warning");
+    const errorMsg = document.getElementById("error-msg");
+    const videoModal = document.getElementById("video-modal");
+    const fallbackError = document.getElementById("fallback-error");
+
+    const btnStart = document.getElementById("btn-start");
+    const btnFallbackStart = document.getElementById("btn-fallback-start");
+    const btnFallbackHud = document.getElementById("btn-fallback-hud");
+    const btnCloseModal = document.getElementById("btn-close-modal");
+    const btnMute = document.getElementById("btn-mute");
+    const btnReplay = document.getElementById("btn-replay");
+    const btnDebug = document.getElementById("btn-debug");
+
+    const isDebugMode = new URLSearchParams(window.location.search).get("debug") === "1";
+
+    let isMuted = false;
+    let isTargetVisible = false;
+    let isModalOpen = false;
+    let arStarted = false;
+    let wakeLockSentinel = null;
+
+    const getArSystem = () =>
+      sceneEl.systems && sceneEl.systems["mindar-image-system"];
+
+    const updateMuteButton = (warnPulse = false) => {
+      btnMute.textContent = isMuted ? "🔇 Nyalakan Suara" : "🔊 Suara On";
+      btnMute.classList.toggle("pulse-warn", isMuted && warnPulse);
+    };
+
+    const showError = (message) => {
+      btnStart.disabled = false;
+      loadingOverlay.classList.remove("active");
+      startOverlay.classList.remove("hidden");
+      errorMsg.innerHTML = message;
+      errorMsg.style.display = "block";
+    };
+
+    // Screen Wake Lock agar layar HP tidak mati saat menonton
+    const requestWakeLock = async () => {
+      try {
+        if ("wakeLock" in navigator && !wakeLockSentinel) {
+          wakeLockSentinel = await navigator.wakeLock.request("screen");
+          wakeLockSentinel.addEventListener("release", () => {
+            wakeLockSentinel = null;
+          });
+        }
+      } catch (_) {}
+    };
+
+    const releaseWakeLock = async () => {
+      try {
+        if (wakeLockSentinel) {
+          await wakeLockSentinel.release();
+          wakeLockSentinel = null;
+        }
+      } catch (_) {}
+    };
+
+    // Deteksi jika video-ucapan.mp4 belum ada / codec tidak didukung
+    arVideo.addEventListener("error", () => {
+      videoWarning.classList.add("active");
+    });
+    arVideo.addEventListener("loadeddata", () => {
+      videoWarning.classList.remove("active");
+    });
+    fallbackVideo.addEventListener("error", () => {
+      fallbackError.style.display = "block";
+    });
+    fallbackVideo.addEventListener("loadeddata", () => {
+      fallbackError.style.display = "none";
+    });
+
+    const preflightAndStartAR = async () => {
+      // 1. Wajib HTTPS atau localhost
+      const isLocalhost = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+      if (window.location.protocol === "file:" || (!window.isSecureContext && !isLocalhost)) {
+        showError(
+          "Kamera WebAR wajib dibuka lewat <b>HTTPS</b> (misalnya GitHub Pages atau Netlify), bukan file lokal (<code>file://</code>)."
+        );
+        return;
+      }
+
+      // 2. Cek apakah targets.mind sudah ada di folder yang sama
+      loadingText.textContent = "Memeriksa file targets.mind...";
+      try {
+        const res = await fetch("./targets.mind", { method: "HEAD", cache: "no-store" });
+        if (res.status === 404) {
+          showError(
+            "File <b>targets.mind</b> belum ditemukan di folder yang sama dengan <code>index.html</code>.<br/>" +
+            "Compile dulu <b>target-alas-cetak.png</b> lewat MindAR Image Targets Compiler, lalu simpan sebagai <b>targets.mind</b>."
+          );
+          return;
+        }
+      } catch (_) {
+        // Beberapa server menolak HEAD; lanjut biarkan MindAR memuat langsung
+      }
+
+      loadingText.textContent = "Menyiapkan kamera belakang & panggung AR...";
+      try {
+        const arSystem = getArSystem();
+        if (!arSystem) {
+          showError("Sistem MindAR belum siap. Muat ulang halaman atau gunakan tombol Versi Full-Screen.");
+          return;
+        }
+        await arSystem.start();
+      } catch (err) {
+        showError(
+          "Kamera tidak dapat dijalankan. Pastikan izin kamera aktif di browser (Chrome/Safari) lalu coba lagi, atau tekan <b>Tonton Video Full-Screen</b>."
+        );
+      }
+    };
+
+    // Tombol Tap untuk Mulai & Unlock Audio
+    btnStart.addEventListener("click", () => {
+      errorMsg.style.display = "none";
+      btnStart.disabled = true;
+
+      // Unlock izin audio di dalam event klik pengguna (wajib untuk iOS Safari)
+      arVideo.muted = false;
+      isMuted = false;
+      const playPromise = arVideo.play();
+      if (playPromise !== undefined) {
+        playPromise
+          .then(() => {
+            if (!isTargetVisible && !isModalOpen) {
+              arVideo.pause();
+              arVideo.currentTime = 0;
+            }
+            updateMuteButton(false);
+          })
+          .catch(() => {
+            // Jika browser tetap blokir autoplay bersuara, fallback ke mute dulu
+            isMuted = true;
+            arVideo.muted = true;
+            updateMuteButton(true);
+          });
+      }
+
+      startOverlay.classList.add("hidden");
+      loadingOverlay.classList.add("active");
+
+      if (sceneEl.hasLoaded) {
+        preflightAndStartAR();
+      } else {
+        sceneEl.addEventListener("loaded", preflightAndStartAR, { once: true });
+      }
+    });
+
+    // Event MindAR
+    sceneEl.addEventListener("arReady", () => {
+      arStarted = true;
+      btnStart.disabled = false;
+      loadingOverlay.classList.remove("active");
+      hud.classList.add("active");
+      requestWakeLock();
+    });
+
+    sceneEl.addEventListener("arError", (ev) => {
+      arStarted = false;
+      const detail = ev && ev.detail && ev.detail.error ? String(ev.detail.error) : "";
+      if (detail.toLowerCase().includes("video") || detail.toLowerCase().includes("camera")) {
+        showError(
+          "Izin kamera ditolak atau kamera sedang dipakai aplikasi lain. Buka lewat <b>Chrome (Android)</b> / <b>Safari (iPhone)</b> dan izinkan kamera."
+        );
+      } else {
+        showError(
+          "Gagal memuat kamera AR atau file <b>targets.mind</b>. Periksa koneksi & file, atau gunakan tombol <b>Tonton Video Full-Screen</b>."
+        );
+      }
+    });
+
+    // Target lock / lost
+    targetEl.addEventListener("targetFound", () => {
+      isTargetVisible = true;
+      scanGuide.classList.add("hidden");
+      statusPill.textContent = "Target terkunci • Video diputar";
+      statusPill.classList.add("is-found");
+      if (isMuted) updateMuteButton(true);
+
+      if (!isModalOpen) {
+        arVideo.muted = isMuted;
+        arVideo.play().catch(() => {});
+      }
+      if (isDebugMode) refreshDebugReadout();
+    });
+
+    targetEl.addEventListener("targetLost", () => {
+      isTargetVisible = false;
+      scanGuide.classList.remove("hidden");
+      statusPill.textContent = "Arahkan kamera ke alas miniatur...";
+      statusPill.classList.remove("is-found");
+      arVideo.pause();
+      if (isDebugMode) refreshDebugReadout();
+    });
+
+    // Kontrol HUD
+    btnMute.addEventListener("click", () => {
+      isMuted = !isMuted;
+      arVideo.muted = isMuted;
+      updateMuteButton(false);
+      if (isTargetVisible && !isModalOpen && arVideo.paused) {
+        arVideo.play().catch(() => {});
+      }
+    });
+
+    btnReplay.addEventListener("click", () => {
+      arVideo.currentTime = 0;
+      if (isTargetVisible && !isModalOpen) {
+        arVideo.play().catch(() => {});
+      }
+    });
+
+    // Modal Cadangan Full-Screen (Plan B)
+    const openFallbackModal = () => {
+      isModalOpen = true;
+      arVideo.pause();
+      btnCloseModal.textContent = arStarted ? "✕ Kembali ke Kamera AR" : "✕ Tutup";
+      videoModal.classList.add("active");
+      fallbackVideo.currentTime = 0;
+      fallbackVideo.play().catch(() => {});
+    };
+
+    const closeFallbackModal = () => {
+      isModalOpen = false;
+      fallbackVideo.pause();
+      videoModal.classList.remove("active");
+      if (arStarted && isTargetVisible) {
+        arVideo.muted = isMuted;
+        arVideo.play().catch(() => {});
+      }
+    };
+
+    btnFallbackStart.addEventListener("click", openFallbackModal);
+    btnFallbackHud.addEventListener("click", openFallbackModal);
+    btnCloseModal.addEventListener("click", closeFallbackModal);
+
+    // Pause otomatis saat pindah tab / layar HP dikunci
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        arVideo.pause();
+        fallbackVideo.pause();
+        releaseWakeLock();
+      } else if (arStarted) {
+        requestWakeLock();
+        if (isTargetVisible && !isModalOpen) {
+          arVideo.play().catch(() => {});
+        }
+      }
+    });
+
+    // === MODE KALIBRASI (?debug=1) ===
+    const PRESETS = {
+      flat: { x: 0, y: 0.36, z: 0.50, w: 1.60, rx: 90 },
+      upright: { x: 0, y: 0.05, z: 0.02, w: 1.60, rx: 0 }
+    };
+    const cfg = { ...PRESETS.flat };
+
+    const dbgPanel = document.getElementById("debug-panel");
+    const dbgReadout = document.getElementById("dbg-readout");
+    const dbgX = document.getElementById("dbg-x");
+    const dbgY = document.getElementById("dbg-y");
+    const dbgZ = document.getElementById("dbg-z");
+    const dbgW = document.getElementById("dbg-w");
+    const dbgRx = document.getElementById("dbg-rx");
+
+    const computeSnippet = () => {
+      const h = +(cfg.w * 9 / 16).toFixed(3);
+      const rad = cfg.rx * Math.PI / 180;
+      const ny = Math.sin(rad);
+      const nz = -Math.cos(rad);
+      const fmt = (n) => Number(n).toFixed(3);
+
+      const fX = cfg.x, fY = cfg.y + ny * 0.016, fZ = cfg.z + nz * 0.016;
+      const bX = cfg.x, bY = cfg.y + ny * 0.022, bZ = cfg.z + nz * 0.022;
+
+      return (
+        `<a-plane id="video-back" width="${(cfg.w + 0.08).toFixed(2)}" height="${(h + 0.08).toFixed(2)}" position="${fmt(bX)} ${fmt(bY)} ${fmt(bZ)}" rotation="${cfg.rx} 0 0" material="color: #10131d; shader: flat; side: double;"></a-plane>
+` +
+        `<a-plane id="video-frame" width="${(cfg.w + 0.06).toFixed(2)}" height="${(h + 0.06).toFixed(2)}" position="${fmt(fX)} ${fmt(fY)} ${fmt(fZ)}" rotation="${cfg.rx} 0 0" material="color: #d4af37; shader: flat; side: double;"></a-plane>
+` +
+        `<a-video id="video-plane" src="#ar-video" width="${cfg.w.toFixed(2)}" height="${h.toFixed(2)}" position="${cfg.x.toFixed(2)} ${cfg.y.toFixed(2)} ${cfg.z.toFixed(2)}" rotation="${cfg.rx} 0 0"></a-video>`
+      );
+    };
+
+    const applyDebugTransform = () => {
+      const h = +(cfg.w * 9 / 16).toFixed(3);
+      const rad = cfg.rx * Math.PI / 180;
+      const ny = Math.sin(rad);
+      const nz = -Math.cos(rad);
+
+      videoPlane.setAttribute("width", cfg.w.toFixed(2));
+      videoPlane.setAttribute("height", h.toFixed(3));
+      videoPlane.setAttribute("position", `${cfg.x.toFixed(2)} ${cfg.y.toFixed(2)} ${cfg.z.toFixed(2)}`);
+      videoPlane.setAttribute("rotation", `${cfg.rx} 0 0`);
+
+      videoFrame.setAttribute("width", (cfg.w + 0.06).toFixed(2));
+      videoFrame.setAttribute("height", (h + 0.06).toFixed(3));
+      videoFrame.setAttribute("position", `${cfg.x.toFixed(3)} ${(cfg.y + ny * 0.016).toFixed(3)} ${(cfg.z + nz * 0.016).toFixed(3)}`);
+      videoFrame.setAttribute("rotation", `${cfg.rx} 0 0`);
+
+      videoBack.setAttribute("width", (cfg.w + 0.08).toFixed(2));
+      videoBack.setAttribute("height", (h + 0.08).toFixed(3));
+      videoBack.setAttribute("position", `${cfg.x.toFixed(3)} ${(cfg.y + ny * 0.022).toFixed(3)} ${(cfg.z + nz * 0.022).toFixed(3)}`);
+      videoBack.setAttribute("rotation", `${cfg.rx} 0 0`);
+
+      document.getElementById("val-x").textContent = cfg.x.toFixed(2);
+      document.getElementById("val-y").textContent = cfg.y.toFixed(2);
+      document.getElementById("val-z").textContent = cfg.z.toFixed(2);
+      document.getElementById("val-w").textContent = cfg.w.toFixed(2);
+      document.getElementById("val-rx").textContent = `${cfg.rx}°`;
+
+      dbgX.value = cfg.x;
+      dbgY.value = cfg.y;
+      dbgZ.value = cfg.z;
+      dbgW.value = cfg.w;
+      dbgRx.value = cfg.rx;
+      refreshDebugReadout();
+    };
+
+    const refreshDebugReadout = () => {
+      const h = (cfg.w * 9 / 16).toFixed(2);
+      dbgReadout.textContent =
+        `Target: ${isTargetVisible ? "LOCKED" : "Mencari"} | Video state: ${arVideo.readyState}/4 | ` +
+        `pos="${cfg.x.toFixed(2)} ${cfg.y.toFixed(2)} ${cfg.z.toFixed(2)}" rot="${cfg.rx} 0 0" size="${cfg.w.toFixed(2)}x${h}"`;
+    };
+
+    if (isDebugMode) {
+      btnDebug.style.display = "inline-block";
+      btnDebug.addEventListener("click", () => {
+        dbgPanel.classList.toggle("active");
+        refreshDebugReadout();
+      });
+      document.getElementById("btn-close-debug").addEventListener("click", () => {
+        dbgPanel.classList.remove("active");
+      });
+
+      [
+        [dbgX, "x"],
+        [dbgY, "y"],
+        [dbgZ, "z"],
+        [dbgW, "w"],
+        [dbgRx, "rx"]
+      ].forEach(([el, key]) => {
+        el.addEventListener("input", () => {
+          cfg[key] = parseFloat(el.value);
+          applyDebugTransform();
+        });
+      });
+
+      document.querySelectorAll(".dbg-preset").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".dbg-preset").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          Object.assign(cfg, PRESETS[btn.dataset.preset]);
+          applyDebugTransform();
+        });
+      });
+
+      document.getElementById("btn-reset-cfg").addEventListener("click", () => {
+        Object.assign(cfg, PRESETS.flat);
+        document.querySelectorAll(".dbg-preset").forEach((b) => {
+          b.classList.toggle("active", b.dataset.preset === "flat");
+        });
+        applyDebugTransform();
+      });
+
+      document.getElementById("btn-copy-cfg").addEventListener("click", () => {
+        const snippet = computeSnippet();
+        const done = () => {
+          const b = document.getElementById("btn-copy-cfg");
+          b.textContent = "✓ Tersalin!";
+          setTimeout(() => (b.textContent = "📋 Salin Kode Posisi"), 1800);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(snippet).then(done).catch(() => {
+            window.prompt("Salin kode ini ke index.html:", snippet);
+          });
+        } else {
+          window.prompt("Salin kode ini ke index.html:", snippet);
+        }
+      });
+
+      applyDebugTransform();
+    }
+  </script>
+</body>
+</html>
