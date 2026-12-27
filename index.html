@@ -286,7 +286,7 @@
       box-shadow: 0 0 8px var(--gold-bright);
     }
 
-    /* === SWITCHER POSISI [ ATAS ] [ KANAN ] [ KIRI ] (Gaya Opsi 1) === */
+    /* === SWITCHER POSISI [ ATAS ] [ KANAN ] [ KIRI ] === */
     .pos-switcher-wrap {
       pointer-events: auto;
       display: flex;
@@ -430,7 +430,7 @@
       text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
     }
 
-    /* === BOTTOM CONTROL DOCK (Gaya Opsi 1) === */
+    /* === BOTTOM CONTROL DOCK === */
     .hud-bottom {
       display: flex;
       justify-content: center;
@@ -533,6 +533,30 @@
 
     .dbg-head strong { font-size: 13px; color: var(--gold-bright); }
 
+    .dbg-orient-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .dbg-orient-btn {
+      padding: 7px 8px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.20);
+      background: rgba(255, 255, 255, 0.05);
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .dbg-orient-btn.active {
+      color: #111318;
+      background: var(--gold-bright);
+      border-color: var(--gold-bright);
+    }
+
     .dbg-toggle-row {
       display: flex;
       align-items: center;
@@ -563,7 +587,7 @@
 
     .dbg-row {
       display: grid;
-      grid-template-columns: 102px 1fr 46px;
+      grid-template-columns: 106px 1fr 46px;
       align-items: center;
       gap: 8px;
       margin-bottom: 7px;
@@ -705,28 +729,26 @@
       }
     });
 
-    // 2. Komponen Billboard 360° + Posisi ATAS / KANAN / KIRI berbasis koordinat tatakan alas
-    //    - Dalam koordinat lokal target MindAR (tatakan datar di meja):
-    //      +X = kanan alas, +Y = belakang alas, +Z = tegak lurus ke atas dari meja
-    //    - Saat kamera bergerak keliling 360°:
-    //      ATAS  -> melayang tepat di atas kepala figur, menghadap kamera
-    //      KANAN -> selalu berada di sisi kanan kamera (tidak pernah melintas di depan figur)
-    //      KIRI  -> selalu berada di sisi kiri kamera (tidak pernah melintas di depan figur)
+    // 2. Komponen Billboard 360° dual-mode:
+    //    - targetMode = "flat"    -> Tatakan DATAR di meja (+Z = atas langit-langit, +Y = belakang alas, +X = kanan)
+    //    - targetMode = "upright" -> Kartu / Layar Laptop TEGAK (+Y = atas langit-langit, +Z = ke arah kamera, +X = kanan)
     AFRAME.registerComponent("stage-billboard-360", {
       init() {
+        this.targetMode = "flat"; // "flat" | "upright"
         this.enabled = true;
         this.sideSign = 0; // 0 = atas, +1 = kanan, -1 = kiri
-        this.pivotY = 0.04; // pusat lingkaran POSISI PODIUM pada target-alas-cetak.png
-        this.zHeight = 1.04;
-        this.sideDist = 0.88;
-        this.backOffset = 0.0;
+        this.pivotYFlat = 0.04; // pusat lingkaran POSISI PODIUM pada target-alas-cetak.png
+        this.elev = 1.04; // "flat": tinggi Z di atas meja | "upright": jarak Y dari tengah gambar
+        this.sideDist = 0.88; // jarak geser kiri/kanan
+        this.depthOffset = 0.00; // "flat": mundur ke belakang | "upright": maju ke depan layar (+Z)
         this.targetWidth = 1.24;
         this.currentWidth = 1.24;
         this.pitchTilt = 0.30;
         this.snapNext = true;
 
         this.innerEl = this.el.querySelector("#screen-inner");
-        this.tableUp = new THREE.Vector3(0, 0, 1);
+        this.flatUp = new THREE.Vector3(0, 0, 1);
+        this.uprightUp = new THREE.Vector3(0, 1, 0);
         this.camWorld = new THREE.Vector3();
         this.camLocal = new THREE.Vector3();
         this.camHoriz = new THREE.Vector3(0, -1, 0);
@@ -737,16 +759,17 @@
         this.zAxis = new THREE.Vector3();
         this.rotMat = new THREE.Matrix4();
         this.targetQuat = new THREE.Quaternion();
-        this.staticEuler = new THREE.Euler(Math.PI / 2, 0, 0, "YXZ");
-        this.staticQuat = new THREE.Quaternion().setFromEuler(this.staticEuler);
+        this.staticFlatQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0, "YXZ"));
+        this.staticUprightQuat = new THREE.Quaternion(); // identity: +Y up, +Z toward camera
       },
 
       setConfig(cfg, snap = false) {
+        if (cfg.targetMode === "flat" || cfg.targetMode === "upright") this.targetMode = cfg.targetMode;
         if (typeof cfg.enabled === "boolean") this.enabled = cfg.enabled;
         if (typeof cfg.sideSign === "number") this.sideSign = cfg.sideSign;
-        if (typeof cfg.zHeight === "number") this.zHeight = cfg.zHeight;
+        if (typeof cfg.elev === "number") this.elev = cfg.elev;
         if (typeof cfg.sideDist === "number") this.sideDist = cfg.sideDist;
-        if (typeof cfg.backOffset === "number") this.backOffset = cfg.backOffset;
+        if (typeof cfg.depthOffset === "number") this.depthOffset = cfg.depthOffset;
         if (typeof cfg.targetWidth === "number") this.targetWidth = cfg.targetWidth;
         if (typeof cfg.pitchTilt === "number") this.pitchTilt = cfg.pitchTilt;
         if (snap) this.snapNext = true;
@@ -767,54 +790,92 @@
         const rotAlpha = this.snapNext ? 1 : (1 - Math.exp(-10 * dt));
         const scaleAlpha = this.snapNext ? 1 : (1 - Math.exp(-10 * dt));
 
-        // Update skala halus (BASE_W = 1.0, BASE_H = 0.5625 => rasio 16:9)
         this.currentWidth += (this.targetWidth - this.currentWidth) * scaleAlpha;
         if (this.innerEl) {
           this.innerEl.object3D.scale.set(this.currentWidth, this.currentWidth, 1);
         }
 
-        if (!this.enabled) {
-          // Mode statis menghadap sisi depan alas (▼ ARAH DEPAN / POSISI KAMERA ▼)
-          const staticX = this.sideSign * this.sideDist;
-          const staticY = this.pivotY + this.backOffset;
-          this.targetPos.set(staticX, staticY, this.zHeight);
-          this.el.object3D.position.lerp(this.targetPos, posAlpha);
-          this.el.object3D.quaternion.slerp(this.staticQuat, rotAlpha);
-          this.snapNext = false;
-          return;
-        }
-
-        // Ambil posisi kamera dalam koordinat lokal tatakan alas
         parentObj.updateMatrixWorld();
         camObj.updateMatrixWorld();
         this.camWorld.setFromMatrixPosition(camObj.matrixWorld);
         this.camLocal.copy(this.camWorld);
         parentObj.worldToLocal(this.camLocal);
 
-        const cx = this.camLocal.x;
-        const cy = this.camLocal.y - this.pivotY;
-        const horizLen = Math.hypot(cx, cy);
+        // === MODE 1: TEGAK (Layar Laptop / Kartu Backdrop Berdiri) ===
+        if (this.targetMode === "upright") {
+          const targetX = this.sideSign * this.sideDist;
+          const targetY = this.elev;
+          const targetZ = this.depthOffset;
+          this.targetPos.set(targetX, targetY, targetZ);
 
-        if (horizLen > 0.05) {
-          this.camHoriz.set(cx / horizLen, cy / horizLen, 0);
+          if (!this.enabled) {
+            this.el.object3D.position.lerp(this.targetPos, posAlpha);
+            this.el.object3D.quaternion.slerp(this.staticUprightQuat, rotAlpha);
+            this.snapNext = false;
+            return;
+          }
+
+          const dx = this.camLocal.x - targetX;
+          const dy = this.camLocal.y - targetY;
+          const dz = this.camLocal.z - targetZ;
+          const dXZ = Math.max(Math.hypot(dx, dz), 0.05);
+
+          // Yaw lembut menghadap penonton sambil tetap tegak (+Y selalu ke atas!)
+          const yaw = dz > 0.15
+            ? Math.max(-0.45, Math.min(0.45, Math.atan2(dx, dz) * 0.35))
+            : 0;
+          const pitchY = Math.max(-0.25, Math.min(0.25, (dy / dXZ) * this.pitchTilt));
+
+          this.zAxis.set(Math.sin(yaw), pitchY, Math.cos(yaw)).normalize();
+          this.xAxis.crossVectors(this.uprightUp, this.zAxis).normalize();
+          this.yAxis.crossVectors(this.zAxis, this.xAxis).normalize();
+
+          this.rotMat.makeBasis(this.xAxis, this.yAxis, this.zAxis);
+          this.targetQuat.setFromRotationMatrix(this.rotMat);
+
+          this.el.object3D.position.lerp(this.targetPos, posAlpha);
+          this.el.object3D.quaternion.slerp(this.targetQuat, rotAlpha);
+          this.snapNext = false;
+          return;
         }
 
-        // camRight = viewDir (-hx,-hy,0) x tableUp (0,0,1) = (-hy, hx, 0)
+        // === MODE 2: MEJA DATAR (Tatakan Alas Fisik + Miniatur Berdiri) ===
+        if (!this.enabled) {
+          const staticX = this.sideSign * this.sideDist;
+          const staticY = this.pivotYFlat + this.depthOffset;
+          this.targetPos.set(staticX, staticY, this.elev);
+          this.el.object3D.position.lerp(this.targetPos, posAlpha);
+          this.el.object3D.quaternion.slerp(this.staticFlatQuat, rotAlpha);
+          this.snapNext = false;
+          return;
+        }
+
+        const cx = this.camLocal.x;
+        const cy = this.camLocal.y - this.pivotYFlat;
+        const horizLen = Math.hypot(cx, cy);
+        const minStableHoriz = Math.max(0.20, Math.abs(this.camLocal.z) * 0.22);
+
+        // Jaga arah default (0, -1, 0) saat kamera hampir tegak lurus tepat di atas tengah alas
+        if (horizLen > minStableHoriz) {
+          this.camHoriz.set(cx / horizLen, cy / horizLen, 0);
+        } else if (this.snapNext) {
+          this.camHoriz.set(0, -1, 0);
+        }
+
+        // camRight = viewDir (-hx,-hy,0) x flatUp (0,0,1) = (-hy, hx, 0)
         this.camRight.set(-this.camHoriz.y, this.camHoriz.x, 0);
 
-        // Posisi target: selalu di sekitar titik tengah podium
         const sideX = this.camRight.x * (this.sideSign * this.sideDist);
         const sideY = this.camRight.y * (this.sideSign * this.sideDist);
-        const backX = -this.camHoriz.x * this.backOffset;
-        const backY = -this.camHoriz.y * this.backOffset;
+        const backX = -this.camHoriz.x * this.depthOffset;
+        const backY = -this.camHoriz.y * this.depthOffset;
 
         this.targetPos.set(
           sideX + backX,
-          this.pivotY + sideY + backY,
-          this.zHeight
+          this.pivotYFlat + sideY + backY,
+          this.elev
         );
 
-        // Hitung orientasi Billboard silindris + tilt lembut ke arah mata kamera
         const dx = cx - this.targetPos.x;
         const dy = this.camLocal.y - this.targetPos.y;
         const dz = this.camLocal.z - this.targetPos.z;
@@ -822,7 +883,7 @@
         const zTilt = Math.max(-0.15, Math.min(0.45, (dz / dHoriz) * this.pitchTilt));
 
         this.zAxis.set(this.camHoriz.x, this.camHoriz.y, zTilt).normalize();
-        this.xAxis.crossVectors(this.tableUp, this.zAxis).normalize();
+        this.xAxis.crossVectors(this.flatUp, this.zAxis).normalize();
         this.yAxis.crossVectors(this.zAxis, this.xAxis).normalize();
 
         this.rotMat.makeBasis(this.xAxis, this.yAxis, this.zAxis);
@@ -883,7 +944,7 @@
           <button type="button" class="pos-btn" data-slot="kanan">KANAN</button>
           <button type="button" class="pos-btn" data-slot="kiri">KIRI</button>
         </div>
-        <div class="pos-subtitle">Layar otomatis menghadap kamera (360° Billboard)</div>
+        <div id="pos-subtitle" class="pos-subtitle">Layar otomatis menghadap kamera (360° Billboard)</div>
       </div>
 
       <div id="video-warning"></div>
@@ -934,15 +995,20 @@
       <button id="btn-close-debug" type="button" style="background:none;border:none;color:#cbd5e1;font-size:16px;cursor:pointer;">✕</button>
     </div>
 
+    <div class="dbg-orient-row" role="group" aria-label="Orientasi target">
+      <button type="button" class="dbg-orient-btn active" data-mode="flat">MEJA (Datar)</button>
+      <button type="button" class="dbg-orient-btn" data-mode="upright">TEGAK (Layar/Kartu)</button>
+    </div>
+
     <div class="dbg-toggle-row">
       <span>Mode Billboard 360°</span>
       <button id="btn-toggle-bb" type="button" class="dbg-chip">ON · Ikut Kamera</button>
     </div>
 
     <div class="dbg-row">
-      <label for="dbg-z">Tinggi (Z)</label>
-      <input id="dbg-z" type="range" min="0.15" max="1.65" step="0.02" value="1.04" />
-      <span id="val-z" class="dbg-val">1.04</span>
+      <label id="lbl-elev" for="dbg-elev">Tinggi (Z)</label>
+      <input id="dbg-elev" type="range" min="-0.60" max="1.65" step="0.02" value="1.04" />
+      <span id="val-elev" class="dbg-val">1.04</span>
     </div>
     <div class="dbg-row">
       <label for="dbg-dist">Jarak Samping</label>
@@ -950,13 +1016,13 @@
       <span id="val-dist" class="dbg-val">0.88</span>
     </div>
     <div class="dbg-row">
-      <label for="dbg-back">Jarak Belakang</label>
-      <input id="dbg-back" type="range" min="-0.40" max="0.80" step="0.02" value="0.00" />
-      <span id="val-back" class="dbg-val">0.00</span>
+      <label id="lbl-depth" for="dbg-depth">Jarak Belakang</label>
+      <input id="dbg-depth" type="range" min="-0.40" max="0.80" step="0.02" value="0.00" />
+      <span id="val-depth" class="dbg-val">0.00</span>
     </div>
     <div class="dbg-row">
       <label for="dbg-w">Lebar (16:9)</label>
-      <input id="dbg-w" type="range" min="0.60" max="2.10" step="0.04" value="1.24" />
+      <input id="dbg-w" type="range" min="0.50" max="2.10" step="0.04" value="1.24" />
       <span id="val-w" class="dbg-val">1.24</span>
     </div>
     <div class="dbg-row">
@@ -1020,7 +1086,7 @@
     <a-entity id="ar-target" mindar-image-target="targetIndex: 0">
       <!-- Container layar yang digerakkan halus oleh komponen stage-billboard-360 -->
       <a-entity id="stage-screen" position="0 0.04 1.04" stage-billboard-360>
-        <!-- BASE_W = 1.0, BASE_H = 0.5625 (16:9). Skala di-set via JS sesuai ukuran tiap slot! -->
+        <!-- BASE_W = 1.0, BASE_H = 0.5625 (16:9). Skala di-set via JS sesuai preset -->
         <a-entity id="screen-inner" scale="1.24 1.24 1">
           <!-- Bingkai emas tipis utama (4 bilah pas tanpa tumpang-tindih -> bebas z-fighting & terlihat dari 360°) -->
           <a-plane width="1.036" height="0.018" position="0 0.29025 0" material="color: #d4af37; shader: flat; side: double;"></a-plane>
@@ -1056,19 +1122,36 @@
   </a-scene>
 
   <script>
-    // === PRESET POSISI LAYAR (ATAS / KANAN / KIRI) ===
-    // Nilai default dapat dikalibrasi ulang di HP via ?debug=1 lalu tombol "Salin Config Presets"
+    // === PRESET POSISI DUAL-MODE (MEJA DATAR vs TEGAK LAYAR/KARTU) ===
+    // Default untuk URL produksi (Pak Andik): "flat" (tatakan alas datar di meja + miniatur berdiri)
+    // Untuk tes di layar laptop tegak: buka URL dengan ?mode=tegak (atau ?debug=1 lalu pilih TEGAK)
     const DEFAULT_PRESETS = {
-      atas:  { sideSign: 0,  zHeight: 1.04, sideDist: 0.88, backOffset: 0.00, targetWidth: 1.24, pitchTilt: 0.30 },
-      kanan: { sideSign: 1,  zHeight: 0.48, sideDist: 0.88, backOffset: 0.00, targetWidth: 1.12, pitchTilt: 0.25 },
-      kiri:  { sideSign: -1, zHeight: 0.48, sideDist: 0.88, backOffset: 0.00, targetWidth: 1.12, pitchTilt: 0.25 }
+      flat: {
+        atas:  { sideSign: 0,  elev: 1.04, sideDist: 0.88, depthOffset: 0.00, targetWidth: 1.24, pitchTilt: 0.30 },
+        kanan: { sideSign: 1,  elev: 0.48, sideDist: 0.88, depthOffset: 0.00, targetWidth: 1.12, pitchTilt: 0.25 },
+        kiri:  { sideSign: -1, elev: 0.48, sideDist: 0.88, depthOffset: 0.00, targetWidth: 1.12, pitchTilt: 0.25 }
+      },
+      upright: {
+        atas:  { sideSign: 0,  elev: 0.72, sideDist: 1.04, depthOffset: 0.05, targetWidth: 1.04, pitchTilt: 0.00 },
+        kanan: { sideSign: 1,  elev: 0.00, sideDist: 1.04, depthOffset: 0.05, targetWidth: 0.96, pitchTilt: 0.00 },
+        kiri:  { sideSign: -1, elev: 0.00, sideDist: 1.04, depthOffset: 0.05, targetWidth: 0.96, pitchTilt: 0.00 }
+      }
     };
 
-    const PRESETS = {
-      atas:  { ...DEFAULT_PRESETS.atas },
-      kanan: { ...DEFAULT_PRESETS.kanan },
-      kiri:  { ...DEFAULT_PRESETS.kiri }
-    };
+    const clonePresets = () => ({
+      flat: {
+        atas:  { ...DEFAULT_PRESETS.flat.atas },
+        kanan: { ...DEFAULT_PRESETS.flat.kanan },
+        kiri:  { ...DEFAULT_PRESETS.flat.kiri }
+      },
+      upright: {
+        atas:  { ...DEFAULT_PRESETS.upright.atas },
+        kanan: { ...DEFAULT_PRESETS.upright.kanan },
+        kiri:  { ...DEFAULT_PRESETS.upright.kiri }
+      }
+    });
+
+    const PRESETS = clonePresets();
 
     const ICON_SOUND_ON = '<svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
     const ICON_SOUND_OFF = '<svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
@@ -1101,10 +1184,13 @@
     const labelMute = document.getElementById("label-mute");
     const btnReplay = document.getElementById("btn-replay");
     const btnDebug = document.getElementById("btn-debug");
-    const posSubtitle = document.querySelector(".pos-subtitle");
+    const posSubtitle = document.getElementById("pos-subtitle");
 
-    const isDebugMode = new URLSearchParams(window.location.search).get("debug") === "1";
+    const params = new URLSearchParams(window.location.search);
+    const isDebugMode = params.get("debug") === "1";
+    const modeParam = (params.get("mode") || "").toLowerCase();
 
+    let targetMode = (modeParam === "tegak" || modeParam === "upright") ? "upright" : "flat";
     let activeSlot = "atas";
     let billboardEnabled = true;
     let isMuted = false;
@@ -1121,21 +1207,38 @@
     const getBillboard = () =>
       stageScreen.components && stageScreen.components["stage-billboard-360"];
 
-    const applySlot = (slotName, snap = false) => {
-      activeSlot = slotName;
+    const updateSubtitleText = () => {
+      if (targetMode === "upright") {
+        posSubtitle.textContent = billboardEnabled
+          ? "Mode TEGAK (Layar/Kartu) • Ikut sudut pandang"
+          : "Mode TEGAK (Statis sejajar layar)";
+      } else {
+        posSubtitle.textContent = billboardEnabled
+          ? "Layar otomatis menghadap kamera (360° Billboard)"
+          : "Mode MEJA statis menghadap sisi depan alas";
+      }
+    };
+
+    const applyState = (snap = false) => {
       document.querySelectorAll(".pos-btn").forEach((b) => {
-        b.classList.toggle("active", b.dataset.slot === slotName);
+        b.classList.toggle("active", b.dataset.slot === activeSlot);
       });
       const bb = getBillboard();
       if (bb) {
-        bb.setConfig({ ...PRESETS[slotName], enabled: billboardEnabled }, snap);
+        bb.setConfig({
+          ...PRESETS[targetMode][activeSlot],
+          targetMode,
+          enabled: billboardEnabled
+        }, snap);
       }
+      updateSubtitleText();
       if (isDebugMode) syncDebugSliders();
     };
 
     document.querySelectorAll(".pos-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        applySlot(btn.dataset.slot, false);
+        activeSlot = btn.dataset.slot;
+        applyState(false);
       });
     });
 
@@ -1220,7 +1323,6 @@
         p.then(() => {
           updateMuteButton(false);
         }).catch(() => {
-          // Putar mute dulu agar visual tetap tampil jika browser menolak autoplay bersuara
           isMuted = true;
           arVideo.muted = true;
           updateMuteButton(true);
@@ -1305,7 +1407,7 @@
       btnStart.disabled = false;
       loadingOverlay.classList.remove("active");
       hud.classList.add("active");
-      applySlot(activeSlot, true);
+      applyState(true);
       requestWakeLock();
       startScanTipTimer();
     });
@@ -1409,60 +1511,83 @@
       }
     });
 
+    // Update label awal bila ?mode=tegak aktif
+    updateSubtitleText();
+
     // === MODE KALIBRASI (?debug=1) ===
     const dbgPanel = document.getElementById("debug-panel");
     const dbgTitle = document.getElementById("dbg-title");
     const dbgReadout = document.getElementById("dbg-readout");
     const btnToggleBB = document.getElementById("btn-toggle-bb");
-    const dbgZ = document.getElementById("dbg-z");
+    const lblElev = document.getElementById("lbl-elev");
+    const lblDepth = document.getElementById("lbl-depth");
+    const dbgElev = document.getElementById("dbg-elev");
     const dbgDist = document.getElementById("dbg-dist");
-    const dbgBack = document.getElementById("dbg-back");
+    const dbgDepth = document.getElementById("dbg-depth");
     const dbgW = document.getElementById("dbg-w");
     const dbgTilt = document.getElementById("dbg-tilt");
 
     const syncDebugSliders = () => {
-      const p = PRESETS[activeSlot];
-      dbgTitle.textContent = `Kalibrasi Slot: ${activeSlot.toUpperCase()}`;
-      dbgZ.value = p.zHeight;
+      const p = PRESETS[targetMode][activeSlot];
+      const modeTag = targetMode === "upright" ? "TEGAK" : "MEJA";
+      dbgTitle.textContent = `Kalibrasi ${modeTag}: ${activeSlot.toUpperCase()}`;
+
+      document.querySelectorAll(".dbg-orient-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.mode === targetMode);
+      });
+
+      lblElev.textContent = targetMode === "upright" ? "Posisi Atas (Y)" : "Tinggi (Z)";
+      lblDepth.textContent = targetMode === "upright" ? "Jarak Maju (Z)" : "Jarak Belakang";
+
+      dbgElev.value = p.elev;
       dbgDist.value = p.sideDist;
-      dbgBack.value = p.backOffset;
+      dbgDepth.value = p.depthOffset;
       dbgW.value = p.targetWidth;
       dbgTilt.value = p.pitchTilt;
 
-      document.getElementById("val-z").textContent = p.zHeight.toFixed(2);
+      document.getElementById("val-elev").textContent = p.elev.toFixed(2);
       document.getElementById("val-dist").textContent = p.sideDist.toFixed(2);
-      document.getElementById("val-back").textContent = p.backOffset.toFixed(2);
+      document.getElementById("val-depth").textContent = p.depthOffset.toFixed(2);
       document.getElementById("val-w").textContent = p.targetWidth.toFixed(2);
       document.getElementById("val-tilt").textContent = p.pitchTilt.toFixed(2);
       dbgDist.disabled = activeSlot === "atas";
 
-      btnToggleBB.textContent = billboardEnabled ? "ON · Ikut Kamera" : "OFF · Menghadap Depan";
+      btnToggleBB.textContent = billboardEnabled ? "ON · Ikut Kamera" : "OFF · Statis";
       btnToggleBB.classList.toggle("off", !billboardEnabled);
-      posSubtitle.textContent = billboardEnabled
-        ? "Layar otomatis menghadap kamera (360° Billboard)"
-        : "Mode statis menghadap sisi depan alas";
       refreshDebugReadout();
     };
 
     const refreshDebugReadout = () => {
-      const p = PRESETS[activeSlot];
+      const p = PRESETS[targetMode][activeSlot];
       const h = (p.targetWidth * 9 / 16).toFixed(2);
       dbgReadout.textContent =
         `Target: ${isTargetVisible ? "LOCKED" : "Mencari"} (hits: ${foundCount}) | ` +
-        `Video: ready=${arVideo.readyState}/4, paused=${arVideo.paused}, t=${arVideo.currentTime.toFixed(1)}s | ` +
-        `Slot=${activeSlot} (${p.targetWidth.toFixed(2)}×${h}, Z=${p.zHeight.toFixed(2)})`;
+        `Mode=${targetMode} | Slot=${activeSlot} (${p.targetWidth.toFixed(2)}×${h}) | ` +
+        `Video: ready=${arVideo.readyState}/4, paused=${arVideo.paused}, t=${arVideo.currentTime.toFixed(1)}s`;
     };
 
     const formatPresetsSnippet = () => {
-      const row = (k) => {
-        const p = PRESETS[k];
-        return `  ${k.padEnd(5)}: { sideSign: ${String(p.sideSign).padStart(2)}, zHeight: ${p.zHeight.toFixed(2)}, sideDist: ${p.sideDist.toFixed(2)}, backOffset: ${p.backOffset.toFixed(2)}, targetWidth: ${p.targetWidth.toFixed(2)}, pitchTilt: ${p.pitchTilt.toFixed(2)} }`;
+      const row = (m, k) => {
+        const p = PRESETS[m][k];
+        return `    ${k.padEnd(5)}: { sideSign: ${String(p.sideSign).padStart(2)}, elev: ${p.elev.toFixed(2)}, sideDist: ${p.sideDist.toFixed(2)}, depthOffset: ${p.depthOffset.toFixed(2)}, targetWidth: ${p.targetWidth.toFixed(2)}, pitchTilt: ${p.pitchTilt.toFixed(2)} }`;
       };
-      return `const DEFAULT_PRESETS = {
-${row("atas")},
-${row("kanan")},
-${row("kiri")}
-};`;
+      return (
+        `const DEFAULT_PRESETS = {
+` +
+        `  flat: {
+${row("flat", "atas")},
+${row("flat", "kanan")},
+${row("flat", "kiri")}
+  },
+` +
+        `  upright: {
+${row("upright", "atas")},
+${row("upright", "kanan")},
+${row("upright", "kiri")}
+  }
+` +
+        `};`
+      );
     };
 
     if (isDebugMode) {
@@ -1475,34 +1600,37 @@ ${row("kiri")}
         dbgPanel.classList.remove("active");
       });
 
+      document.querySelectorAll(".dbg-orient-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          targetMode = btn.dataset.mode;
+          applyState(true);
+        });
+      });
+
       btnToggleBB.addEventListener("click", () => {
         billboardEnabled = !billboardEnabled;
-        const bb = getBillboard();
-        if (bb) bb.setConfig({ enabled: billboardEnabled }, false);
-        syncDebugSliders();
+        applyState(false);
       });
 
       [
-        [dbgZ, "zHeight"],
+        [dbgElev, "elev"],
         [dbgDist, "sideDist"],
-        [dbgBack, "backOffset"],
+        [dbgDepth, "depthOffset"],
         [dbgW, "targetWidth"],
         [dbgTilt, "pitchTilt"]
       ].forEach(([el, key]) => {
         el.addEventListener("input", () => {
-          PRESETS[activeSlot][key] = parseFloat(el.value);
-          const bb = getBillboard();
-          if (bb) bb.setConfig({ ...PRESETS[activeSlot], enabled: billboardEnabled }, false);
-          syncDebugSliders();
+          PRESETS[targetMode][activeSlot][key] = parseFloat(el.value);
+          applyState(false);
         });
       });
 
       document.getElementById("btn-reset-cfg").addEventListener("click", () => {
-        PRESETS.atas = { ...DEFAULT_PRESETS.atas };
-        PRESETS.kanan = { ...DEFAULT_PRESETS.kanan };
-        PRESETS.kiri = { ...DEFAULT_PRESETS.kiri };
+        const fresh = clonePresets();
+        PRESETS.flat = fresh.flat;
+        PRESETS.upright = fresh.upright;
         billboardEnabled = true;
-        applySlot(activeSlot, false);
+        applyState(true);
       });
 
       document.getElementById("btn-copy-cfg").addEventListener("click", () => {
