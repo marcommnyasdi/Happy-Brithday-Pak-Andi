@@ -949,7 +949,7 @@
 
       <div id="video-warning"></div>
       <div id="scan-tip">
-        Belum mengunci? Arahkan miring ~25°–40° hingga <b>4 sudut tatakan alas</b> masuk utuh &amp; bebas pantulan lampu.
+        Belum mengunci? Pastikan <b>targets.mind</b> sudah versi terbaru (buka di tab Incognito), buat gambar tajam/penuh di layar, &amp; hindari silau cahaya belakang.
       </div>
     </div>
 
@@ -1062,7 +1062,7 @@
   <!-- 6. SCENE WEBAR ASLI (MINDAR + A-FRAME TRANSPARAN) -->
   <a-scene
     id="ar-scene"
-    mindar-image="imageTargetSrc: ./targets.mind; autoStart: false; uiLoading: no; uiScanning: no; uiError: no; filterMinCF: 0.001; filterBeta: 0.01; missTolerance: 12; warmupTolerance: 2; maxTrack: 1;"
+    mindar-image="imageTargetSrc: ./targets.mind?v=20261228; autoStart: false; uiLoading: no; uiScanning: no; uiError: no; filterMinCF: 0.001; filterBeta: 0.01; missTolerance: 12; warmupTolerance: 2; maxTrack: 1;"
     color-space="sRGB"
     renderer="alpha: true; antialias: true; colorManagement: true;"
     vr-mode-ui="enabled: false"
@@ -1200,6 +1200,7 @@
     let foundCount = 0;
     let scanTipTimer = null;
     let wakeLockSentinel = null;
+    let targetMetaInfo = "belum dicek";
 
     const getArSystem = () =>
       sceneEl.systems && sceneEl.systems["mindar-image-system"];
@@ -1342,14 +1343,22 @@
 
       loadingText.textContent = "Memeriksa file targets.mind...";
       try {
-        const res = await fetch("./targets.mind", { method: "HEAD", cache: "no-store" });
+        const res = await fetch("./targets.mind?v=20261228", { method: "HEAD", cache: "no-store" });
         if (res.status === 404) {
+          targetMetaInfo = "404 NOT FOUND";
           showError(
             "File <b>targets.mind</b> belum ditemukan di folder yang sama dengan <code>index.html</code>."
           );
           return;
         }
-      } catch (_) {}
+        const len = res.headers.get("content-length");
+        const lm = res.headers.get("last-modified");
+        const kb = len ? `${(parseInt(len, 10) / 1024).toFixed(1)} KB` : "ok";
+        const lmShort = lm ? lm.replace(/^\w+,\s*/, "").replace(/\s*GMT.*$/, "") : "";
+        targetMetaInfo = lmShort ? `${kb} (${lmShort})` : kb;
+      } catch (_) {
+        targetMetaInfo = "HEAD gagal";
+      }
 
       loadingText.textContent = "Menyiapkan kamera belakang & panggung AR...";
       try {
@@ -1562,6 +1571,7 @@
       const h = (p.targetWidth * 9 / 16).toFixed(2);
       dbgReadout.textContent =
         `Target: ${isTargetVisible ? "LOCKED" : "Mencari"} (hits: ${foundCount}) | ` +
+        `targets.mind: ${targetMetaInfo} | ` +
         `Mode=${targetMode} | Slot=${activeSlot} (${p.targetWidth.toFixed(2)}×${h}) | ` +
         `Video: ready=${arVideo.readyState}/4, paused=${arVideo.paused}, t=${arVideo.currentTime.toFixed(1)}s`;
     };
