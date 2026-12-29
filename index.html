@@ -394,8 +394,8 @@
     #scan-guide {
       position: relative;
       align-self: center;
-      width: min(74vw, 290px);
-      aspect-ratio: 4 / 3;
+      width: min(46vw, 185px);
+      aspect-ratio: 1 / 2;
       transition: opacity 0.25s ease, transform 0.25s ease;
     }
 
@@ -734,16 +734,16 @@
     //    - targetMode = "upright" -> Kartu / Layar Laptop TEGAK (+Y = atas langit-langit, +Z = ke arah kamera, +X = kanan)
     AFRAME.registerComponent("stage-billboard-360", {
       init() {
-        this.targetMode = "flat"; // "flat" | "upright"
+        this.targetMode = "upright"; // "upright" (default kotak figur 1:2) | "flat"
         this.enabled = true;
         this.sideSign = 0; // 0 = atas, +1 = kanan, -1 = kiri
-        this.pivotYFlat = 0.04; // pusat lingkaran POSISI PODIUM pada target-alas-cetak.png
-        this.elev = 1.04; // "flat": tinggi Z di atas meja | "upright": jarak Y dari tengah gambar
-        this.sideDist = 0.88; // jarak geser kiri/kanan
-        this.depthOffset = 0.00; // "flat": mundur ke belakang | "upright": maju ke depan layar (+Z)
-        this.targetWidth = 1.24;
-        this.currentWidth = 1.24;
-        this.pitchTilt = 0.30;
+        this.pivotYFlat = 0.04;
+        this.elev = 1.59; // "upright" 1:2: Y=[-1..1], video 16:9 w=1.60 (h=0.90) tepat di atas kotak!
+        this.sideDist = 1.20; // jarak geser kanan/kiri (clear dari sisi ±0.50)
+        this.depthOffset = 0.08; // "upright": maju tipis di depan bidang backdrop (+Z)
+        this.targetWidth = 1.60;
+        this.currentWidth = 1.60;
+        this.pitchTilt = 0.00;
         this.snapNext = true;
 
         this.innerEl = this.el.querySelector("#screen-inner");
@@ -905,7 +905,7 @@
       <h1>Sugeng Ambal Warsa ke-56</h1>
       <div class="honoree">Bpk. Andik Santoso</div>
       <p class="desc">
-        Izinkan akses kamera lalu arahkan ke tatakan alas miniatur. Putar 360° dan pilih posisi layar <b>Atas</b>, <b>Kanan</b>, atau <b>Kiri</b>.
+        Izinkan akses kamera lalu arahkan ke <b>kotak akrilik figur</b>. Pilih posisi layar <b>Atas</b>, <b>Kanan</b>, atau <b>Kiri</b> di sekitar figur.
       </p>
       <button id="btn-start" class="btn-primary" type="button">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
@@ -916,7 +916,7 @@
         Tonton Video Full-Screen
       </button>
       <div class="hint-note">
-        Pastikan keempat sudut tatakan alas terlihat jelas &amp; volume HP menyala.
+        Pastikan bingkai atas &amp; samping di dalam kotak figur terlihat jelas, tanpa kilau lampu.
       </div>
       <div id="error-msg" role="alert"></div>
     </div>
@@ -935,7 +935,7 @@
     <div class="hud-top">
       <div id="status-pill">
         <span class="status-dot"></span>
-        <span id="status-text">Arahkan kamera ke tatakan alas miniatur...</span>
+        <span id="status-text">Arahkan kamera ke kotak figur...</span>
       </div>
 
       <div class="pos-switcher-wrap" role="group" aria-label="Pilih posisi layar AR">
@@ -944,12 +944,12 @@
           <button type="button" class="pos-btn" data-slot="kanan">KANAN</button>
           <button type="button" class="pos-btn" data-slot="kiri">KIRI</button>
         </div>
-        <div id="pos-subtitle" class="pos-subtitle">Layar otomatis menghadap kamera (360° Billboard)</div>
+        <div id="pos-subtitle" class="pos-subtitle">Mode meja datar • Layar ikut kamera (360°)</div>
       </div>
 
       <div id="video-warning"></div>
       <div id="scan-tip">
-        Belum mengunci? Pastikan <b>targets.mind</b> sudah versi terbaru (buka di tab Incognito), buat gambar tajam/penuh di layar, &amp; hindari silau cahaya belakang.
+        Belum mengunci? Pastikan <b>targets.mind</b> sudah dari <i>backdrop-oranye-ar-hd.png</i> (buka Incognito), geser HP sedikit agar bebas pantulan akrilik.
       </div>
     </div>
 
@@ -958,7 +958,7 @@
       <span class="corner tr"></span>
       <span class="corner bl"></span>
       <span class="corner br"></span>
-      <div class="scan-caption">Paskan seluruh bingkai tatakan alas di sini</div>
+      <div class="scan-caption">Paskan kotak figur di sini</div>
     </div>
 
     <div class="hud-bottom">
@@ -996,8 +996,8 @@
     </div>
 
     <div class="dbg-orient-row" role="group" aria-label="Orientasi target">
-      <button type="button" class="dbg-orient-btn active" data-mode="flat">MEJA (Datar)</button>
-      <button type="button" class="dbg-orient-btn" data-mode="upright">TEGAK (Layar/Kartu)</button>
+      <button type="button" class="dbg-orient-btn" data-mode="flat">MEJA (Datar)</button>
+      <button type="button" class="dbg-orient-btn active" data-mode="upright">TEGAK (Kotak Figur)</button>
     </div>
 
     <div class="dbg-toggle-row">
@@ -1006,29 +1006,29 @@
     </div>
 
     <div class="dbg-row">
-      <label id="lbl-elev" for="dbg-elev">Tinggi (Z)</label>
-      <input id="dbg-elev" type="range" min="-0.60" max="1.65" step="0.02" value="1.04" />
-      <span id="val-elev" class="dbg-val">1.04</span>
+      <label id="lbl-elev" for="dbg-elev">Posisi Atas (Y)</label>
+      <input id="dbg-elev" type="range" min="-0.60" max="2.20" step="0.02" value="1.59" />
+      <span id="val-elev" class="dbg-val">1.59</span>
     </div>
     <div class="dbg-row">
       <label for="dbg-dist">Jarak Samping</label>
-      <input id="dbg-dist" type="range" min="0.35" max="1.50" step="0.02" value="0.88" />
-      <span id="val-dist" class="dbg-val">0.88</span>
+      <input id="dbg-dist" type="range" min="0.50" max="2.00" step="0.02" value="1.20" />
+      <span id="val-dist" class="dbg-val">1.20</span>
     </div>
     <div class="dbg-row">
-      <label id="lbl-depth" for="dbg-depth">Jarak Belakang</label>
-      <input id="dbg-depth" type="range" min="-0.40" max="0.80" step="0.02" value="0.00" />
-      <span id="val-depth" class="dbg-val">0.00</span>
+      <label id="lbl-depth" for="dbg-depth">Jarak Maju (Z)</label>
+      <input id="dbg-depth" type="range" min="-0.40" max="0.80" step="0.02" value="0.08" />
+      <span id="val-depth" class="dbg-val">0.08</span>
     </div>
     <div class="dbg-row">
       <label for="dbg-w">Lebar (16:9)</label>
-      <input id="dbg-w" type="range" min="0.50" max="2.10" step="0.04" value="1.24" />
-      <span id="val-w" class="dbg-val">1.24</span>
+      <input id="dbg-w" type="range" min="0.50" max="2.40" step="0.04" value="1.60" />
+      <span id="val-w" class="dbg-val">1.60</span>
     </div>
     <div class="dbg-row">
       <label for="dbg-tilt">Tilt ke Kamera</label>
-      <input id="dbg-tilt" type="range" min="0" max="0.60" step="0.02" value="0.30" />
-      <span id="val-tilt" class="dbg-val">0.30</span>
+      <input id="dbg-tilt" type="range" min="0" max="0.60" step="0.02" value="0.00" />
+      <span id="val-tilt" class="dbg-val">0.00</span>
     </div>
 
     <div id="dbg-readout" class="dbg-meta"></div>
@@ -1062,7 +1062,7 @@
   <!-- 6. SCENE WEBAR ASLI (MINDAR + A-FRAME TRANSPARAN) -->
   <a-scene
     id="ar-scene"
-    mindar-image="imageTargetSrc: ./targets.mind?v=20261228; autoStart: false; uiLoading: no; uiScanning: no; uiError: no; filterMinCF: 0.001; filterBeta: 0.01; missTolerance: 12; warmupTolerance: 2; maxTrack: 1;"
+    mindar-image="imageTargetSrc: ./targets.mind?v=20261229; autoStart: false; uiLoading: no; uiScanning: no; uiError: no; filterMinCF: 0.001; filterBeta: 0.01; missTolerance: 12; warmupTolerance: 2; maxTrack: 1;"
     color-space="sRGB"
     renderer="alpha: true; antialias: true; colorManagement: true;"
     vr-mode-ui="enabled: false"
@@ -1085,9 +1085,9 @@
 
     <a-entity id="ar-target" mindar-image-target="targetIndex: 0">
       <!-- Container layar yang digerakkan halus oleh komponen stage-billboard-360 -->
-      <a-entity id="stage-screen" position="0 0.04 1.04" stage-billboard-360>
+      <a-entity id="stage-screen" position="0 1.59 0.08" stage-billboard-360>
         <!-- BASE_W = 1.0, BASE_H = 0.5625 (16:9). Skala di-set via JS sesuai preset -->
-        <a-entity id="screen-inner" scale="1.24 1.24 1">
+        <a-entity id="screen-inner" scale="1.60 1.60 1">
           <!-- Bingkai emas tipis utama (4 bilah pas tanpa tumpang-tindih -> bebas z-fighting & terlihat dari 360°) -->
           <a-plane width="1.036" height="0.018" position="0 0.29025 0" material="color: #d4af37; shader: flat; side: double;"></a-plane>
           <a-plane width="1.036" height="0.018" position="0 -0.29025 0" material="color: #d4af37; shader: flat; side: double;"></a-plane>
@@ -1123,8 +1123,8 @@
 
   <script>
     // === PRESET POSISI DUAL-MODE (MEJA DATAR vs TEGAK LAYAR/KARTU) ===
-    // Default untuk URL produksi (Pak Andik): "flat" (tatakan alas datar di meja + miniatur berdiri)
-    // Untuk tes di layar laptop tegak: buka URL dengan ?mode=tegak (atau ?debug=1 lalu pilih TEGAK)
+    // Default untuk URL produksi (Pak Andik): "upright" (backdrop vertikal 1:2 di belakang figur dalam kotak akrilik)
+    // Kalau suatu saat ingin kembali ke mode tatakan datar di meja, buka dengan ?mode=meja (atau pilih di ?debug=1)
     const DEFAULT_PRESETS = {
       flat: {
         atas:  { sideSign: 0,  elev: 1.04, sideDist: 0.88, depthOffset: 0.00, targetWidth: 1.24, pitchTilt: 0.30 },
@@ -1132,9 +1132,9 @@
         kiri:  { sideSign: -1, elev: 0.48, sideDist: 0.88, depthOffset: 0.00, targetWidth: 1.12, pitchTilt: 0.25 }
       },
       upright: {
-        atas:  { sideSign: 0,  elev: 0.72, sideDist: 1.04, depthOffset: 0.05, targetWidth: 1.04, pitchTilt: 0.00 },
-        kanan: { sideSign: 1,  elev: 0.00, sideDist: 1.04, depthOffset: 0.05, targetWidth: 0.96, pitchTilt: 0.00 },
-        kiri:  { sideSign: -1, elev: 0.00, sideDist: 1.04, depthOffset: 0.05, targetWidth: 0.96, pitchTilt: 0.00 }
+        atas:  { sideSign: 0,  elev: 1.59, sideDist: 1.20, depthOffset: 0.08, targetWidth: 1.60, pitchTilt: 0.00 },
+        kanan: { sideSign: 1,  elev: 0.30, sideDist: 1.20, depthOffset: 0.08, targetWidth: 1.24, pitchTilt: 0.00 },
+        kiri:  { sideSign: -1, elev: 0.30, sideDist: 1.20, depthOffset: 0.08, targetWidth: 1.24, pitchTilt: 0.00 }
       }
     };
 
@@ -1190,7 +1190,7 @@
     const isDebugMode = params.get("debug") === "1";
     const modeParam = (params.get("mode") || "").toLowerCase();
 
-    let targetMode = (modeParam === "tegak" || modeParam === "upright") ? "upright" : "flat";
+    let targetMode = (modeParam === "meja" || modeParam === "flat") ? "flat" : "upright";
     let activeSlot = "atas";
     let billboardEnabled = true;
     let isMuted = false;
@@ -1211,8 +1211,8 @@
     const updateSubtitleText = () => {
       if (targetMode === "upright") {
         posSubtitle.textContent = billboardEnabled
-          ? "Mode TEGAK (Layar/Kartu) • Ikut sudut pandang"
-          : "Mode TEGAK (Statis sejajar layar)";
+          ? "Layar otomatis menghadap kamera • Kotak Figur"
+          : "Mode statis sejajar kotak figur";
       } else {
         posSubtitle.textContent = billboardEnabled
           ? "Layar otomatis menghadap kamera (360° Billboard)"
@@ -1343,7 +1343,7 @@
 
       loadingText.textContent = "Memeriksa file targets.mind...";
       try {
-        const res = await fetch("./targets.mind?v=20261228", { method: "HEAD", cache: "no-store" });
+        const res = await fetch("./targets.mind?v=20261229", { method: "HEAD", cache: "no-store" });
         if (res.status === 404) {
           targetMetaInfo = "404 NOT FOUND";
           showError(
@@ -1455,7 +1455,7 @@
     targetEl.addEventListener("targetLost", () => {
       isTargetVisible = false;
       scanGuide.classList.remove("hidden");
-      statusText.textContent = "Arahkan kamera ke tatakan alas miniatur...";
+      statusText.textContent = "Arahkan kamera ke kotak figur...";
       statusPill.classList.remove("is-found");
       arVideo.pause();
       startScanTipTimer();
